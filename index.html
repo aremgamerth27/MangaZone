@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MangaZone</title>
+
+<style>
+body{margin:0;font-family:Arial;background:#0b0b0b;color:#fff}
+header{display:flex;justify-content:space-between;align-items:center;padding:15px;background:#111;position:sticky;top:0}
+.logo{display:flex;align-items:center;font-weight:bold;font-size:20px}
+.logo img{margin-right:8px}
+
+input{padding:8px;border-radius:8px;border:none}
+
+.container{padding:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+
+.card{background:#1a1a1a;border-radius:10px;overflow:hidden;cursor:pointer;transition:.2s}
+.card:hover{transform:scale(1.03)}
+.card img{width:100%;height:200px;object-fit:cover}
+.card h3{font-size:14px;padding:5px}
+
+.tag{background:#222;padding:5px 10px;border-radius:10px;margin:3px;display:inline-block;cursor:pointer}
+.hidden{display:none}
+
+.chapter{padding:10px;border-bottom:1px solid #333;cursor:pointer}
+iframe{width:100%;height:90vh;border:none}
+
+.comment{border-bottom:1px solid #333;padding:5px}
+button{padding:6px 10px;border:none;border-radius:6px;cursor:pointer;background:#222;color:#fff;margin:3px}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">
+    <img src="logo.png" height="30">
+    MangaZone
+  </div>
+  <input id="search" placeholder="ค้นหา...">
+</header>
+
+<!-- หน้าแรก -->
+<div id="home" class="container">
+  <h2>🔥 ยอดนิยม</h2>
+  <div id="tags"></div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- รายเรื่อง -->
+<div id="detail" class="container hidden">
+  <button onclick="showHome()">⬅ กลับ</button>
+  <h2 id="title"></h2>
+  <img id="cover" width="150">
+  <p id="lastRead"></p>
+
+  <button onclick="favorite()">⭐ บันทึก</button>
+
+  <h3>ตอนทั้งหมด</h3>
+  <div id="chapters"></div>
+
+  <h3>💬 คอมเมนต์</h3>
+  <input id="commentInput" placeholder="พิมพ์คอมเมนต์...">
+  <button onclick="addComment()">ส่ง</button>
+  <div id="comments"></div>
+</div>
+
+<!-- หน้าอ่าน -->
+<div id="reader" class="hidden">
+  <button onclick="backDetail()">⬅ กลับ</button>
+  <iframe id="frame"></iframe>
+</div>
+
+<script>
+// ตั้งชื่อผู้ใช้
+let user = localStorage.getItem("user");
+if(!user){
+  user = prompt("ตั้งชื่อผู้ใช้:");
+  localStorage.setItem("user",user);
+}
+
+// 🔥 ข้อมูลมังงะ (เพิ่มเองได้)
+const mangas = [
+{
+ title:"Chainsaw Man",
+ cover:"https://via.placeholder.com/300x400",
+ tags:["แอคชั่น","ดาร์ก"],
+ views:200,
+ chapters:[
+  {name:"อ่าน",link:"https://thebullyproject.com/"}
+ ]
+},
+{
+ title:"The World’s Best Engineer",
+ cover:"https://via.placeholder.com/300x400",
+ tags:["แฟนตาซี"],
+ views:150,
+ chapters:[
+  {name:"อ่าน",link:"https://thebullyproject.com/"}
+ ]
+},
+{
+ title:"Return of the Mad Demon",
+ cover:"https://via.placeholder.com/300x400",
+ tags:["กำลังภายใน"],
+ views:120,
+ chapters:[
+  {name:"อ่าน",link:"https://thebullyproject.com/"}
+ ]
+}
+];
+
+let current=0;
+
+const grid=document.getElementById("grid");
+const tagsDiv=document.getElementById("tags");
+
+// โหลด tags
+let allTags=new Set();
+mangas.forEach(m=>m.tags.forEach(t=>allTags.add(t)));
+allTags.forEach(t=>{
+ tagsDiv.innerHTML+=`<span class="tag" onclick="filterTag('${t}')">${t}</span>`;
+});
+
+// render
+function render(list){
+ grid.innerHTML="";
+ list.sort((a,b)=>b.views-a.views);
+ list.forEach((m,i)=>{
+  grid.innerHTML+=`
+  <div class="card" onclick="openDetail(${i})">
+    <img src="${m.cover}">
+    <h3>${m.title} ⭐${m.views}</h3>
+  </div>`;
+ });
+}
+render(mangas);
+
+// search
+search.onkeyup=()=>{
+ const v=search.value.toLowerCase();
+ render(mangas.filter(m=>m.title.toLowerCase().includes(v)));
+};
+
+// filter
+function filterTag(t){
+ render(mangas.filter(m=>m.tags.includes(t)));
+}
+
+// เปิดรายละเอียด
+function openDetail(i){
+ current=i;
+ home.classList.add("hidden");
+ detail.classList.remove("hidden");
+
+ let m=mangas[i];
+ title.innerText=m.title;
+ cover.src=m.cover;
+
+ lastRead.innerText=localStorage.getItem(m.title)||"";
+
+ chapters.innerHTML="";
+ m.chapters.forEach(c=>{
+  chapters.innerHTML+=`
+  <div class="chapter" onclick="openReader('${c.link}','${c.name}')">${c.name}</div>`;
+ });
+
+ loadComments();
+}
+
+// เปิดอ่าน
+function openReader(link,name){
+ mangas[current].views++;
+ localStorage.setItem(mangas[current].title,"อ่านล่าสุด: "+name);
+
+ detail.classList.add("hidden");
+ reader.classList.remove("hidden");
+
+ frame.src=link;
+
+ // fallback iframe blocked
+ setTimeout(()=>{
+  try{
+    if(frame.contentWindow.length===0){
+      window.open(link,"_blank");
+    }
+  }catch{
+    window.open(link,"_blank");
+  }
+ },1500);
+}
+
+// กลับ
+function backDetail(){
+ reader.classList.add("hidden");
+ detail.classList.remove("hidden");
+}
+
+// หน้าแรก
+function showHome(){
+ home.classList.remove("hidden");
+ detail.classList.add("hidden");
+ reader.classList.add("hidden");
+ render(mangas);
+}
+
+// บันทึก
+function favorite(){
+ let fav=JSON.parse(localStorage.getItem("fav")||"[]");
+ fav.push(mangas[current].title);
+ localStorage.setItem("fav",JSON.stringify(fav));
+ alert("บันทึกแล้ว");
+}
+
+// คอมเมนต์
+function addComment(){
+ let txt=document.getElementById("commentInput").value;
+ if(!txt)return;
+
+ let key="c_"+mangas[current].title;
+ let arr=JSON.parse(localStorage.getItem(key)||"[]");
+
+ arr.push(user+": "+txt);
+ localStorage.setItem(key,JSON.stringify(arr));
+
+ commentInput.value="";
+ loadComments();
+}
+
+function loadComments(){
+ let key="c_"+mangas[current].title;
+ let arr=JSON.parse(localStorage.getItem(key)||"[]");
+
+ comments.innerHTML="";
+ arr.forEach(c=>{
+  comments.innerHTML+=`<div class="comment">${c}</div>`;
+ });
+}
+</script>
+
+</body>
+</html>
